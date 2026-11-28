@@ -50,7 +50,7 @@ interface Transaction {
 }
 
 // Monetary calculations use integer paise to avoid floating-point rounding drift.
-const CURRENT_BALANCE_PAISE = 9125784931;
+const CURRENT_BALANCE_PAISE = 125784931;
 const formatPaise = (paise: number) => (paise / 100).toLocaleString('en-IN', {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
@@ -62,6 +62,9 @@ const parsePaise = (amount: string) => {
 };
 
 const TRANSACTION_HISTORY: Omit<Transaction, 'balance'>[] = [
+  // November 2026
+  { title: 'Prakash Singh', subtitle: 'WDL TFR NEFT/DR/Prakash Singh', date: '23/11/2026', postDate: '23/11/2026', amount: '9,00,08,000.00', isCredit: false, month: 'November 2026' },
+
   // September 2026 (Statement Batch)
   { title: 'Mr Archana', subtitle: 'WDL TFR UPI/DR/508660462095/Mr archana/IDIB/7838953936/UPI 0097694162092 AT 00614 NARAINGARH', date: '02/09/2026', postDate: '03/09/2026', amount: '20,500.00', isCredit: false, month: 'September 2026' },
   { title: 'Air India', subtitle: 'DEP TFR NEFT/DR/657489321564/Air India SBI/R825607848/NEFT AT 00614 NEW DELHI', date: '02/09/2026', postDate: '02/09/2026', amount: '2,86,802.24', isCredit: true, month: 'September 2026' },
