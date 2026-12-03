@@ -50,7 +50,7 @@ interface Transaction {
 }
 
 // Monetary calculations use integer paise to avoid floating-point rounding drift.
-const CURRENT_BALANCE_PAISE = 125784931;
+const CURRENT_BALANCE_PAISE = 220638963;
 const formatPaise = (paise: number) => (paise / 100).toLocaleString('en-IN', {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
@@ -62,6 +62,10 @@ const parsePaise = (amount: string) => {
 };
 
 const TRANSACTION_HISTORY: Omit<Transaction, 'balance'>[] = [
+  // December 2026
+  { title: 'Chetan Chaudhery', subtitle: 'DEP TFR NEFT/CR/Chetan Chaudhery', date: '03/12/2026', postDate: '03/12/2026', amount: '9,98,540.32', isCredit: true, month: 'December 2026' },
+  { title: 'ICICI Bank', subtitle: 'WDL TFR NEFT/DR/ICICI Bank', date: '03/12/2026', postDate: '03/12/2026', amount: '50,000.00', isCredit: false, month: 'December 2026' },
+
   // November 2026
   { title: 'Prakash Singh', subtitle: 'WDL TFR NEFT/DR/Prakash Singh', date: '23/11/2026', postDate: '23/11/2026', amount: '9,00,08,000.00', isCredit: false, month: 'November 2026' },
 
