@@ -50,19 +50,22 @@ interface Transaction {
 }
 
 // Monetary calculations use integer paise to avoid floating-point rounding drift.
-const CURRENT_BALANCE_PAISE = 300569875;
+const CURRENT_BALANCE_PAISE = 73284693;
 const formatPaise = (paise: number) => (paise / 100).toLocaleString('en-IN', {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 });
 const CURRENT_BALANCE = formatPaise(CURRENT_BALANCE_PAISE);
 const parsePaise = (amount: string) => {
-  const [rupees, paise = ''] = amount.replace(/,/g, '').split('.');
-  return Number(rupees) * 100 + Number(paise.padEnd(2, '0'));
+  const cleaned = amount.replace(/[^0-9.]/g, '');
+  if (!cleaned) return 0;
+  const [rupees = '0', paise = ''] = cleaned.split('.');
+  return Number(rupees) * 100 + Number(paise.slice(0, 2).padEnd(2, '0'));
 };
 
 const TRANSACTION_HISTORY: Omit<Transaction, 'balance'>[] = [
   // December 2026
+  { title: 'Air India Ltd', subtitle: 'DEP TFR NEFT/CR/Air India Ltd/SALARY DEC 2026 AT 00614 NEW DELHI', date: '26/12/2026', postDate: '26/12/2026', amount: '6,79,657.43', isCredit: true, month: 'December 2026' },
   { title: 'Praveen Duddy', subtitle: 'DEP TFR NEFT/CR/Praveen Duddy', date: '03/12/2026', postDate: '03/12/2026', amount: '3,50,000.00', isCredit: true, month: 'December 2026' },
   { title: 'Anand Kumar', subtitle: 'DEP TFR NEFT/CR/Anand Kumar', date: '03/12/2026', postDate: '03/12/2026', amount: '4,99,309.12', isCredit: true, month: 'December 2026' },
   { title: 'Chetan Chaudhery', subtitle: 'DEP TFR NEFT/CR/Chetan Chaudhery', date: '03/12/2026', postDate: '03/12/2026', amount: '9,98,540.32', isCredit: true, month: 'December 2026' },
@@ -157,7 +160,11 @@ function YonoApp() {
   const [transferPurpose, setTransferPurpose] = useState('Money Transfer');
   const [transferMode, setTransferMode] = useState<'IMPS' | 'NEFT' | 'RTGS'>('IMPS');
   const [transferFromAccount] = useState('41935162249');
-  const [transferFromBank] = useState('SBI Savings Account');
+  const [transferFromBank] = useState('SBI Salary Account');
+  const [currentBalancePaise, setCurrentBalancePaise] = useState(CURRENT_BALANCE_PAISE);
+  const currentBalanceFormatted = formatPaise(currentBalancePaise);
+  const [transactions, setTransactions] = useState<Transaction[]>(PDF_TRANSACTIONS);
+  const [transferError, setTransferError] = useState('');
   const [transferTxnId, setTransferTxnId] = useState('');
   const [includeSummary, setIncludeSummary] = useState(false);
   const [includeNominee, setIncludeNominee] = useState(false);
@@ -194,6 +201,10 @@ function YonoApp() {
   }, [currentScreen]);
 
   const recipients = [
+    { name: 'Anand Kumar', bank: 'HDFC Bank Limited', account: 'XXXXXX4819', limit: '₹15,00,000' },
+    { name: 'Praveen Duddy', bank: 'Axis Bank Limited', account: 'XXXXXX3092', limit: '₹15,00,000' },
+    { name: 'Siddhartha Fokia', bank: 'Kotak Mahindra Bank', account: 'XXXXXX6741', limit: '₹15,00,000' },
+    { name: 'Chetan Chaudhery', bank: 'Punjab National Bank', account: 'XXXXXX8154', limit: '₹15,00,000' },
     { name: 'Jitender Tripathi', bank: 'ICICI Bank Limited', account: 'XXXXXX7316', limit: '₹15,00,000' },
     { name: 'Archana Tripathi', bank: 'HDFC Bank Limited', account: 'XXXXXX8421', limit: '₹12,50,000' },
     { name: 'Mahesh Singh', bank: 'State Bank of India', account: 'XXXXXX6184', limit: '₹20,00,000' },
@@ -208,17 +219,28 @@ function YonoApp() {
   const chooseRecipient = (recipient: typeof recipients[number]) => {
     setSelectedRecipient(recipient);
     setTransferAmount('');
+    setTransferError('');
     setTransferPurpose('Money Transfer');
     setTransferMode('IMPS');
     setCurrentScreen('recipientDetails');
   };
 
   const openTransferDetails = () => {
+    setTransferError('');
     setCurrentScreen('transferDetails');
   };
 
   const openReview = () => {
-    if (!transferAmount.trim()) return;
+    const amountPaise = parsePaise(transferAmount);
+    if (amountPaise <= 0) {
+      setTransferError('Please enter a valid transfer amount.');
+      return;
+    }
+    if (amountPaise > currentBalancePaise) {
+      setTransferError(`Insufficient balance. Available: ₹${currentBalanceFormatted}`);
+      return;
+    }
+    setTransferError('');
     setCurrentScreen('transferReview');
   };
 
@@ -250,6 +272,25 @@ function YonoApp() {
   useEffect(() => {
     if (currentScreen !== 'transferProgress') return;
     const timer = setTimeout(() => {
+      const amountPaise = parsePaise(transferAmount);
+      if (amountPaise > 0) {
+        const nextBalancePaise = Math.max(0, currentBalancePaise - amountPaise);
+        const now = new Date();
+        const todayDate = now.toLocaleDateString('en-GB');
+        const todayMonth = now.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+        const newDebitTxn: Transaction = {
+          title: selectedRecipient.name,
+          subtitle: `WDL TFR ${transferMode}/DR/${transferTxnId}/${selectedRecipient.name}/${selectedRecipient.bank}`,
+          date: todayDate,
+          postDate: todayDate,
+          amount: formatPaise(amountPaise),
+          balance: formatPaise(nextBalancePaise),
+          isCredit: false,
+          month: todayMonth,
+        };
+        setCurrentBalancePaise(nextBalancePaise);
+        setTransactions(prev => [newDebitTxn, ...prev]);
+      }
       setCurrentScreen('transferSuccess');
     }, 5000);
     return () => clearTimeout(timer);
@@ -298,7 +339,7 @@ function YonoApp() {
   };
 
   // Filtered Transactions
-  const filteredTransactions = [...(oldestFirst ? [...PDF_TRANSACTIONS].reverse() : PDF_TRANSACTIONS)].filter(t =>
+  const filteredTransactions = [...(oldestFirst ? [...transactions].reverse() : transactions)].filter(t =>
     (transactionType === 'all' || (transactionType === 'credit' ? t.isCredit : !t.isCredit)) && (
     t.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
     (t.subtitle && t.subtitle.toLowerCase().includes(searchQuery.toLowerCase())) ||
@@ -306,7 +347,7 @@ function YonoApp() {
     t.amount.includes(searchQuery)
   ));
 
-  const months = [...new Set(PDF_TRANSACTIONS.map(transaction => transaction.month))];
+  const months = [...new Set(transactions.map(transaction => transaction.month))];
 
   // --- SCREEN 1: SPLASH ---
   if (currentScreen === 'splash') {
@@ -496,8 +537,9 @@ function YonoApp() {
 
           <View style={styles.inputCard}>
             <Text style={styles.fieldLabel}>Paying From</Text>
-            <Text style={styles.fromAccountText}>SBI Savings A/C • {transferFromAccount}</Text>
-            <Text style={styles.fromAccountSub}>Available Balance: ₹{CURRENT_BALANCE}</Text>
+            <Text style={styles.fromAccountText}>SBI Salary A/C • {transferFromAccount}</Text>
+            <Text style={styles.fromAccountSub}>Available Balance: ₹{currentBalanceFormatted}</Text>
+            {!!transferError && <Text style={styles.transferErrorText}>{transferError}</Text>}
           </View>
 
           <TouchableOpacity accessibilityRole="button"
@@ -549,7 +591,7 @@ function YonoApp() {
             <View accessibilityLabel="Rishabh Tripathi" style={styles.accountAvatar}><Text style={styles.accountAvatarText}>RT</Text></View>
             <View style={styles.flex1}>
               <Text style={styles.recipientName}>Rishabh Tripathi</Text>
-              <Text style={styles.recipientBank}>SBI Savings A/C • {transferFromAccount}</Text>
+              <Text style={styles.recipientBank}>SBI Salary A/C • {transferFromAccount}</Text>
             </View>
           </View>
 
@@ -690,11 +732,18 @@ function YonoApp() {
               <Text style={styles.successLabel}>Status</Text>
               <Text style={styles.successStatus}>SUCCESSFUL</Text>
             </View>
+
+            <View style={styles.successSeparator} />
+
+            <View style={styles.successRow}>
+              <Text style={styles.successLabel}>Updated Balance</Text>
+              <Text style={styles.successValueBold}>₹{currentBalanceFormatted}</Text>
+            </View>
           </View>
 
           <View style={styles.infoNotice}>
             <Ionicons name="checkmark-circle-outline" size={20} color="#2E7D32" />
-            <Text style={styles.infoNoticeText}>Simulation complete. No money has been moved.</Text>
+            <Text style={styles.infoNoticeText}>Amount debited from your SBI Salary Account. Passbook & balance updated.</Text>
           </View>
 
           <TouchableOpacity accessibilityRole="button"
@@ -885,9 +934,12 @@ function YonoApp() {
         </View>
 
         <ScrollView showsVerticalScrollIndicator={false} style={styles.flex1}>
-          {passbookTab === 'analysis' ? <SpendAnalysis transactions={PDF_TRANSACTIONS} /> : <>
+          {passbookTab === 'analysis' ? <SpendAnalysis transactions={transactions} /> : <>
           <View style={styles.accountSelectorCard}>
-            <Text style={styles.selectAccountLabel}>Select Account</Text>
+            <View style={styles.rowBetween}>
+              <Text style={styles.selectAccountLabel}>Salary Account</Text>
+              <View style={styles.ifscBadge}><Text style={styles.ifscBadgeText}>IFSC: SBIN0000614</Text></View>
+            </View>
             <View style={styles.accountBox}>
               <View accessibilityLabel="Rishabh Tripathi" style={styles.accountAvatar}><Text style={styles.accountAvatarText}>RT</Text></View>
               <View style={styles.flex1}>
@@ -895,17 +947,17 @@ function YonoApp() {
                   <Text style={styles.accountNumber}>{showBalance ? '41935162249' : '•••• ••• 2249'}</Text>
                   <TouchableOpacity accessibilityRole="button" accessibilityLabel={showBalance ? 'Hide account details' : 'Show account details'} onPress={() => setShowBalance(!showBalance)} style={styles.accountEyeButton}><Ionicons name={showBalance ? 'eye-outline' : 'eye-off-outline'} size={18} color="#663399" /></TouchableOpacity>
                 </View>
-                <Text style={styles.accountType}>SBI REGULAR SB CHQ-INDIVIDUALS (NARAINGARH)</Text>
-                <Text style={styles.availableBalanceLabel}>Clear Balance: <Text style={styles.bold}>{showBalance ? `₹${CURRENT_BALANCE} CR` : '₹ ••••••••'}</Text></Text>
+                <Text style={styles.accountType}>SBI REGULAR SB CHQ-INDIVIDUALS · NARAINGARH</Text>
+                <Text style={styles.availableBalanceLabel}>Clear Balance: <Text style={styles.bold}>{showBalance ? `₹${currentBalanceFormatted} CR` : '₹ ••••••••'}</Text></Text>
               </View>
             </View>
           </View>
 
           <View style={styles.searchContainer}>
             <View style={styles.searchBar}>
-              <Ionicons name="search" size={18} color="#888" />
+              <Ionicons name="search" size={18} color="#663399" />
               <TextInput 
-                placeholder="Search transactions..." 
+                placeholder="Search by name, date or amount..." 
                 style={styles.searchInput} 
                 placeholderTextColor="#999"
                 value={searchQuery}
@@ -917,12 +969,30 @@ function YonoApp() {
                 </TouchableOpacity>
               ) : null}
             </View>
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Filter: ${transactionType}. Tap to change`} onPress={() => setTransactionType(transactionType === 'all' ? 'credit' : transactionType === 'credit' ? 'debit' : 'all')} style={styles.mh10}>
-              <MaterialCommunityIcons name="filter-variant" size={24} color="#663399" />
-              <Text style={styles.transDate}>{transactionType === 'all' ? 'All' : transactionType === 'credit' ? 'Credits' : 'Debits'}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel={oldestFirst ? 'Show newest first' : 'Show oldest first'} onPress={() => setOldestFirst(!oldestFirst)}>
-              <MaterialCommunityIcons name="swap-vertical" size={24} color="#663399" />
+          </View>
+
+          <View style={styles.filterChipRow}>
+            {(['all', 'credit', 'debit'] as const).map(type => (
+              <TouchableOpacity
+                key={type}
+                accessibilityRole="button"
+                accessibilityState={{ selected: transactionType === type }}
+                onPress={() => setTransactionType(type)}
+                style={[styles.filterChip, transactionType === type && styles.filterChipActive]}
+              >
+                <Text style={[styles.filterChipText, transactionType === type && styles.filterChipTextActive]}>
+                  {type === 'all' ? 'All' : type === 'credit' ? 'Credits' : 'Debits'}
+                </Text>
+              </TouchableOpacity>
+            ))}
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={oldestFirst ? 'Show newest first' : 'Show oldest first'}
+              onPress={() => setOldestFirst(!oldestFirst)}
+              style={[styles.filterChip, styles.sortChip]}
+            >
+              <MaterialCommunityIcons name="swap-vertical" size={15} color="#663399" />
+              <Text style={styles.filterChipText}>{oldestFirst ? 'Oldest' : 'Newest'}</Text>
             </TouchableOpacity>
           </View>
 
@@ -967,7 +1037,7 @@ function YonoApp() {
   // Keep account and transfer state in one place while sharing the new UI.
   if (currentScreen === 'dashboard') {
     return <DashboardScreen
-      balance={CURRENT_BALANCE}
+      balance={currentBalanceFormatted}
       showBalance={showBalance}
       toggleBalance={() => setShowBalance(!showBalance)}
       onPassbook={() => setCurrentScreen('transactions')}
@@ -976,7 +1046,7 @@ function YonoApp() {
       onLogout={() => { setMpin(''); setPinError(''); setShowBalance(false); setCurrentScreen('login'); }}
       refreshing={isRefreshing}
       onRefresh={handleRefresh}
-      recent={PDF_TRANSACTIONS.slice(0, 3)}
+      recent={transactions.slice(0, 3)}
     />;
   }
 
@@ -1100,9 +1170,17 @@ const styles = StyleSheet.create({
   accountNumber: { fontSize: 17, fontWeight: 'bold', color: '#24212B' },
   accountType: { fontSize: 11.5, color: '#777', marginTop: 2 },
   availableBalanceLabel: { fontSize: 12, color: '#555', marginTop: 3 },
-  searchContainer: { flexDirection: 'row', paddingHorizontal: 15, alignItems: 'center', marginBottom: 15 },
-  searchBar: { flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFF', borderRadius: 10, paddingHorizontal: 12, height: 44, borderWidth: 1, borderColor: '#E2D5E6' },
-  searchInput: { flex: 1, marginLeft: 8, fontSize: 14, color: '#333' },
+  searchContainer: { flexDirection: 'row', paddingHorizontal: 16, alignItems: 'center', marginBottom: 10 },
+  searchBar: { flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFF', borderRadius: 14, paddingHorizontal: 12, height: 44, borderWidth: 1, borderColor: '#EAE6EF' },
+  searchInput: { flex: 1, marginLeft: 8, fontSize: 13.5, color: '#24212B' },
+  ifscBadge: { backgroundColor: '#F0EAF6', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, marginBottom: 8 },
+  ifscBadgeText: { fontSize: 10, color: '#663399', fontWeight: '700', letterSpacing: 0.3 },
+  filterChipRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 8, marginBottom: 14 },
+  filterChip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 18, backgroundColor: '#FFF', borderWidth: 1, borderColor: '#E2D9EC' },
+  filterChipActive: { backgroundColor: '#663399', borderColor: '#663399' },
+  filterChipText: { fontSize: 12, color: '#663399', fontWeight: '600' },
+  filterChipTextActive: { color: '#FFF' },
+  sortChip: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 4 },
   recentTransHeader: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 15, alignItems: 'center', marginBottom: 12 },
   recentTransText: { fontSize: 15, fontWeight: 'bold', color: '#663399' },
   requestStatementBtn: { borderWidth: 1.5, borderColor: '#663399', borderRadius: 20, paddingHorizontal: 14, paddingVertical: 6, backgroundColor: '#FFF' },
@@ -1204,6 +1282,7 @@ const styles = StyleSheet.create({
   textField: { color: '#333', fontSize: 15, paddingVertical: 4, borderBottomWidth: 1, borderBottomColor: '#DDD' },
   fromAccountText: { color: '#24212B', fontSize: 15, fontWeight: '600' },
   fromAccountSub: { color: '#777', fontSize: 11, marginTop: 4 },
+  transferErrorText: { color: '#B52C49', fontSize: 12, fontWeight: '600', marginTop: 8 },
   reviewAmountCard: { borderRadius: 18, padding: 22, alignItems: 'center', marginBottom: 20, elevation: 4 },
   reviewAmount: { color: '#FFF', fontSize: 32, fontWeight: '800' },
   reviewPurpose: { color: 'rgba(255,255,255,0.9)', fontSize: 13, marginTop: 6 },
