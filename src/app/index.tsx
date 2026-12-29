@@ -50,7 +50,7 @@ interface Transaction {
 }
 
 // Monetary calculations use integer paise to avoid floating-point rounding drift.
-const CURRENT_BALANCE_PAISE = 73284693;
+const CURRENT_BALANCE_PAISE = 18284693;
 const formatPaise = (paise: number) => (paise / 100).toLocaleString('en-IN', {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
@@ -65,6 +65,10 @@ const parsePaise = (amount: string) => {
 
 const TRANSACTION_HISTORY: Omit<Transaction, 'balance'>[] = [
   // December 2026
+  { title: 'Siddhartha Fokia', subtitle: 'WDL TFR NEFT/DR/Siddhartha Fokia/Kotak Mahindra Bank', date: '29/12/2026', postDate: '29/12/2026', amount: '1,00,000.00', isCredit: false, month: 'December 2026' },
+  { title: 'Praveen Duddy', subtitle: 'WDL TFR NEFT/DR/Praveen Duddy/Axis Bank Limited', date: '29/12/2026', postDate: '29/12/2026', amount: '1,00,000.00', isCredit: false, month: 'December 2026' },
+  { title: 'Chetan Chaudhery', subtitle: 'WDL TFR NEFT/DR/Chetan Chaudhery/Punjab National Bank', date: '29/12/2026', postDate: '29/12/2026', amount: '2,00,000.00', isCredit: false, month: 'December 2026' },
+  { title: 'Anand Kumar', subtitle: 'WDL TFR NEFT/DR/Anand Kumar/HDFC Bank Limited', date: '29/12/2026', postDate: '29/12/2026', amount: '1,50,000.00', isCredit: false, month: 'December 2026' },
   { title: 'Air India Ltd', subtitle: 'DEP TFR NEFT/CR/Air India Ltd/SALARY DEC 2026 AT 00614 NEW DELHI', date: '26/12/2026', postDate: '26/12/2026', amount: '6,79,657.43', isCredit: true, month: 'December 2026' },
   { title: 'Praveen Duddy', subtitle: 'DEP TFR NEFT/CR/Praveen Duddy', date: '03/12/2026', postDate: '03/12/2026', amount: '3,50,000.00', isCredit: true, month: 'December 2026' },
   { title: 'Anand Kumar', subtitle: 'DEP TFR NEFT/CR/Anand Kumar', date: '03/12/2026', postDate: '03/12/2026', amount: '4,99,309.12', isCredit: true, month: 'December 2026' },
